@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Factory Brain v9</title>
+  <style>
+    :root { --bg:#070d18; --panel:#101a2a; --line:#253655; --text:#e7eef9; --muted:#8da0ba; --blue:#59a8ff; --yellow:#f5bf2f; --red:#ff5b66; --green:#48d08a; }
+    * { box-sizing:border-box; }
+    body { margin:0; height:100vh; overflow:hidden; background:var(--bg); color:var(--text); font:14px "Segoe UI","Microsoft JhengHei",sans-serif; display:flex; }
+    aside { width:294px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--line); background:linear-gradient(180deg,#101d31,#0c1423); }
+    header { padding:20px 20px 16px; border-bottom:1px solid var(--line); background:linear-gradient(135deg,#173a67,transparent 70%); }
+    h1 { margin:0; font-size:17px; letter-spacing:.2px; }
+    header p { margin:5px 0 0; color:var(--muted); font-size:12px; }
+    .scroll { padding:16px; overflow:auto; }
+    .section { border-bottom:1px solid var(--line); padding:0 0 15px; margin:0 0 15px; }
+    .section:last-child { border:0; }
+    .section h2 { margin:0 0 10px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+    .demand { padding:13px; border:1px solid #2b67ad; border-radius:10px; background:linear-gradient(135deg,rgba(55,137,228,.24),rgba(20,38,66,.42)); }
+    .demand .top { display:flex; align-items:baseline; justify-content:space-between; font-weight:700; }
+    .demand strong { color:#87c2ff; font-size:25px; }
+    .demand small { color:var(--muted); display:block; line-height:1.45; margin:9px 0 3px; }
+    input[type=range] { width:100%; accent-color:var(--blue); cursor:pointer; }
+    .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-top:10px; }
+    .metrics div { border-radius:6px; text-align:center; padding:6px 2px; background:rgba(0,0,0,.24); font-size:10px; color:var(--muted); }
+    .metrics b { display:block; color:#d9ecff; font-size:14px; margin-bottom:2px; }
+    .row { display:flex; align-items:center; gap:8px; margin:8px 0; }
+    .row label { width:83px; font-size:12px; color:var(--muted); }
+    .row output { width:36px; text-align:right; color:var(--blue); font-weight:700; font-variant-numeric:tabular-nums; }
+    .speed { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    button { border:1px solid var(--line); border-radius:7px; padding:9px 6px; background:#17243a; color:var(--muted); font:inherit; cursor:pointer; }
+    button.active { border-color:var(--yellow); background:rgba(245,191,47,.14); color:var(--yellow); font-weight:700; }
+    button.stress { width:100%; margin-top:9px; border-color:#84404b; color:#ff9ba2; background:rgba(255,91,102,.08); font-size:12px; }
+    main { position:relative; flex:1; min-width:0; overflow:hidden; background:radial-gradient(ellipse at 60% 75%,#102340,#070d18 65%); }
+    canvas { width:100%; height:100%; display:block; }
+    .hud { position:absolute; right:17px; top:16px; width:246px; padding:13px 14px; border:1px solid rgba(168,193,229,.22); border-radius:12px; background:rgba(11,21,38,.76); backdrop-filter:blur(12px); box-shadow:0 10px 35px rgba(0,0,0,.32); }
+    .hud h2 { margin:0 0 9px; font-size:11px; color:var(--muted); letter-spacing:1px; }
+    .hud div { display:flex; justify-content:space-between; padding:4px 0; font-size:12px; color:var(--muted); }
+    .hud b { color:var(--text); font-size:16px; font-variant-numeric:tabular-nums; }
+    #starving { color:var(--red); } #low { color:var(--yellow); } #output { color:var(--green); }
+    .alert { display:none; position:absolute; left:50%; top:16px; transform:translateX(-50%); padding:10px 17px; border:1px solid rgba(255,91,102,.7); border-radius:8px; background:rgba(103,22,35,.8); color:#ffd5d9; font-weight:700; box-shadow:0 0 24px rgba(255,91,102,.25); }
+    .alert.show { display:block; animation:pulse 1s ease-in-out infinite; }
+    .legend { position:absolute; bottom:13px; left:50%; transform:translateX(-50%); padding:7px 14px; border:1px solid rgba(168,193,229,.16); border-radius:8px; background:rgba(11,21,38,.75); color:var(--muted); font-size:11px; white-space:nowrap; }
+    @keyframes pulse { 50% { opacity:.68; } }
+  </style>
+</head>
+<body>
+  <aside>
+    <header><h1>🏭 Smart Factory Brain v9</h1><p>Factory Digital Twin · Interactive Demo</p></header>
+    <div class="scroll">
+      <div class="section demand">
+        <div class="top"><span>📈 Demand Forecast</span><strong id="demandText">65%</strong></div>
+        <input id="demand" type="range" min="0" max="100" value="65">
+        <small>Demand is the primary driver: it updates UPH, material consumption, Kitting tasks, and AGV utilization in real time.</small>
+        <div class="metrics"><div>SMT<b id="smtUph">0</b>UPH</div><div>Assy<b id="assyUph">0</b>UPH</div><div>PKG<b id="pkgUph">0</b>UPH</div></div>
+      </div>
+      <div class="section"><h2>⏱ Simulation Speed</h2><div class="speed"><button data-speed="1">▶ Normal 1×</button><button class="active" data-speed="50">⏩ Fast Forward 50×</button></div><button class="stress" id="stress">🔥 Stress Test: 95% Demand + 6 AGVs</button></div>
+      <div class="section"><h2>🟨 AGV Fleet</h2><div class="row"><label for="fleet">Fleet Size</label><input id="fleet" type="range" min="5" max="40" value="15"><output id="fleetText">15</output></div><small style="color:var(--muted);font-size:11px">70% Kitting AGV / 30% FG AGV</small></div>
+      <div class="section"><h2>Legend</h2><div style="font-size:12px;line-height:1.9;color:var(--muted)">🟢 Healthy Inventory &gt; 150<br>🟡 Low Inventory &lt; 150 (Call AGV)<br>🔴 Starvation = 0 (Material Shortage)<br>🟨 Kitting AGV　🟦 FG AGV</div></div>
+    </div>
+  </aside>
+  <main>
+    <canvas id="map"></canvas>
+    <div class="alert" id="alert">🚨 Material Shortage:<span id="alertCount">0</span> workstations have zero inventory — Kitting AGVs are replenishing</div>
+    <section class="hud"><h2>⚡ OPERATIONS HUD</h2><div><span>Demand</span><b id="hudDemand">65%</b></div><div><span>Simulation Time</span><b id="time">0:00</b></div><div><span>Average UPH</span><b id="avgUph">0</b></div><div><span>Kitting Tasks</span><b id="tasks">0</b></div><div><span>Low-Inventory Stations</span><b id="low">0</b></div><div><span>Starvation Events</span><b id="starving">0</b></div><div><span>AGV Utilization</span><b id="util">0%</b></div><div><span>Total Output</span><b id="output">0</b></div></section>
+    <div class="legend">黃色虛線與箭頭＝Kitting AGV 路徑　|　紅色閃爍＝Starvation Events　|　拉高 Demand 或按「壓力測試」驗證</div>
+  </main>
+  <script>
+  (() => {
+    const W=1400,H=900,MAX=300,WARN=150;
+    const canvas=document.querySelector('#map'),ctx=canvas.getContext('2d');
+    const el=id=>document.getElementById(id);
+    let demand=65,fleet=15,speed=50,last=0,simTime=0,totalOutput=0,busyTime=0,totalAgvTime=0;
+    let stations=[],agvs=[],trails=[],products=[],tasks=[];
+    const aisleX=[70,190,420,660,900,1160,1330], aisleY=[190,220,570,600,775];
+    const kit={x:55,y:790,w:110,h:58}, fgi={x:1230,y:42,w:110,h:58};
+    const cfg={smt:{count:4,y:105,dy:30,color:'#48d08a',product:'■'},assy:{count:10,y:255,dy:27,color:'#a5b4c7',product:'▪'},pkg:{count:5,y:630,dy:35,color:'#bd8cff',product:'□'}};
+
+    function makeStation(type,line,index,x,y,w,h,consumes=true){return {id:stations.length,type,line,index,x,y,w,h,consumes,inv:215,fg:0,queued:false,starving:false,low:false,spawn:0};}
+    function buildFloor(){
+      stations=[]; tasks=[]; products=[];
+      for(let i=0;i<4;i++)stations.push(makeStation('smt',i,0,180+i*72,105+i*30,57,23));
+      for(let line=0;line<10;line++){const y=255+line*27;for(let s=0;s<20;s++)stations.push(makeStation('assy',line,s,175+s*57,y,54,18));}
+      for(let i=0;i<5;i++)stations.push(makeStation('pkg',i,0,210+i*94,630+i*35,66,23,false));
+      seedTasks();
+    }
+    function seedTasks(){tasks=[];stations.forEach(s=>{s.low=s.consumes&&s.inv<WARN&&s.inv>0;s.starving=s.consumes&&s.inv<=0;s.queued=false;if(s.low||s.starving)enqueue(s);});}
+    function buildAgvs(){
+      agvs=[];const kits=Math.round(fleet*.7);
+      for(let i=0;i<fleet;i++)agvs.push({type:i<kits?'kit':'fg',x:kit.x+22+(i%6)*16,y:kit.y+18+(i<kits?0:25),state:'idle',cargo:0,target:null,path:[],i:0,drawPath:[],trail:{x:0,y:0}});
+    }
+    function enqueue(s){if(!s.queued){s.queued=true;tasks.push(s);}}
+    function uph(type){const base={smt:5.5,assy:4.5,pkg:6.5}[type];return Math.round(demand*base);}
+    function nearest(x,y){let bx=aisleX[0],by=aisleY[0],best=1e9;for(const ax of aisleX)for(const ay of aisleY){const d=Math.abs(x-ax)+Math.abs(y-ay);if(d<best){best=d;bx=ax;by=ay;}}return{x:bx,y:by};}
+    function route(x1,y1,x2,y2){const a=nearest(x1,y1),b=nearest(x2,y2);return [{x:a.x,y:y1},{x:a.x,y:a.y},{x:b.x,y:a.y},{x:b.x,y:b.y},{x:x2,y:b.y},{x:x2,y:y2}];}
+    function assign(a,x,y){a.path=route(a.x,a.y,x,y);a.i=0;a.drawPath=[{x:a.x,y:a.y},...a.path];}
+    function dispatch(){
+      tasks.sort((a,b)=>(b.starving-a.starving)||(a.inv-b.inv));
+      agvs.filter(a=>a.type==='kit'&&a.state==='idle').forEach(a=>{const s=tasks.shift();if(!s)return;s.queued=false;a.target=s;a.state='toStore';assign(a,kit.x+kit.w/2,kit.y+kit.h/2);});
+      const fg=stations.filter(s=>!s.consumes&&s.fg>=100&&!s.queued);
+      agvs.filter(a=>a.type==='fg'&&a.state==='idle').forEach(a=>{const s=fg.shift();if(!s)return;s.queued=true;a.target=s;a.state='toStation';assign(a,s.x+s.w/2,s.y+s.h/2);});
+    }
+    function arrive(a){
+      if(a.type==='kit'){
+        if(a.state==='toStore'){a.cargo=5;a.state='toStation';assign(a,a.target.x+a.target.w/2,a.target.y+a.target.h/2);return;}
+        if(a.state==='toStation'){const s=a.target;s.inv=Math.min(MAX,s.inv+a.cargo);a.cargo=0;s.queued=false;s.low=s.inv<WARN&&s.inv>0;s.starving=s.inv<=0;trails.push({x:s.x+s.w/2,y:s.y+s.h/2,life:1000,burst:true});a.target=null;a.state='return';assign(a,kit.x+22,kit.y+18);return;}
+        a.state='idle';
+      }else{
+        if(a.state==='toStation'){a.target.fg-=100;a.target.queued=false;a.cargo=100;a.state='toFGI';assign(a,fgi.x+fgi.w/2,fgi.y+fgi.h/2);return;}
+        if(a.state==='toFGI'){totalOutput+=a.cargo;a.cargo=0;a.state='return';assign(a,kit.x+24,kit.y+43);return;}
+        a.state='idle';
+      }
+    }
+    function stepAgv(a,dt){
+      if(!a.path.length)return;
+      const p=a.path[a.i],v=(a.type==='kit'?210:150)*dt/1000,dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy);
+      if(d<=v){a.x=p.x;a.y=p.y;a.i++;if(a.i>=a.path.length){a.path=[];a.drawPath=[];arrive(a);}}else{a.x+=dx/d*v;a.y+=dy/d*v;}
+      if(a.type==='kit'&&Math.hypot(a.x-a.trail.x,a.y-a.trail.y)>9){trails.push({x:a.x,y:a.y,life:1500,loaded:a.cargo>0});a.trail={x:a.x,y:a.y};}
+    }
+    function tick(dt){
+      simTime+=dt;
+      stations.forEach(s=>{
+        const u=uph(s.type),rate=(u/(s.type==='assy'?20:1))/3600*dt/1000;
+        if(s.consumes){s.inv=Math.max(0,s.inv-rate);s.starving=s.inv<=0;s.low=s.inv<WARN&&s.inv>0;if((s.low||s.starving)&&!s.queued)enqueue(s);}
+        else{s.fg+=rate;}
+        s.spawn-=dt;if(s.spawn<=0&&u>0){products.push({x:s.x,y:s.y+s.h+6,end:s.x+s.w,type:s.type,v:Math.max(9,u/45)});s.spawn=350000/u;}
+      });
+      dispatch();agvs.forEach(a=>{if(a.path.length){busyTime+=dt;stepAgv(a,dt);}totalAgvTime+=dt;});
+      products=products.filter(p=>(p.x+=p.v*dt/1000)<p.end+8);
+      trails=trails.filter(t=>(t.life-=dt)>0);
+      updateHUD();
+    }
+    function updateHUD(){
+      const low=stations.filter(s=>s.low).length,starve=stations.filter(s=>s.starving).length;
+      el('demandText').textContent=demand+'%';el('hudDemand').textContent=demand+'%';
+      el('smtUph').textContent=uph('smt');el('assyUph').textContent=uph('assy');el('pkgUph').textContent=uph('pkg');
+      el('avgUph').textContent=Math.round((uph('smt')+uph('assy')+uph('pkg'))/3);el('tasks').textContent=tasks.length;
+      el('low').textContent=low;el('starving').textContent=starve;el('output').textContent=totalOutput;
+      el('util').textContent=Math.round(busyTime/Math.max(1,totalAgvTime)*100)+'%';
+      const seconds=Math.floor(simTime/1000);el('time').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      el('alertCount').textContent=starve;el('alert').classList.toggle('show',starve>0);
+    }
+    function resize(){canvas.width=canvas.clientWidth*devicePixelRatio;canvas.height=canvas.clientHeight*devicePixelRatio;}
+    function rr(x,y,w,h,r=4){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+    function draw(){
+      const cw=canvas.width,ch=canvas.height,scale=Math.min(cw/W,ch/H)*.96,ox=(cw-W*scale)/2,oy=(ch-H*scale)/2;
+      ctx.clearRect(0,0,cw,ch);ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
+      ctx.fillStyle='#0b1524';ctx.fillRect(0,0,W,H);
+      ctx.lineCap='round';ctx.strokeStyle='rgba(88,148,218,.09)';ctx.lineWidth=18;aisleY.forEach(y=>{ctx.beginPath();ctx.moveTo(35,y);ctx.lineTo(W-35,y);ctx.stroke();});ctx.lineWidth=14;aisleX.forEach(x=>{ctx.beginPath();ctx.moveTo(x,70);ctx.lineTo(x,H-40);ctx.stroke();});
+      ctx.strokeStyle='rgba(245,191,47,.24)';ctx.lineWidth=22;ctx.beginPath();ctx.moveTo(70,775);ctx.lineTo(420,775);ctx.lineTo(420,190);ctx.stroke();
+      trails.forEach(t=>{ctx.globalAlpha=Math.min(1,t.life/1500);ctx.fillStyle=t.burst?'#ffe173':t.loaded?'#f5bf2f':'#9d780e';ctx.beginPath();ctx.arc(t.x,t.y,t.burst?5:3,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;
+      agvs.filter(a=>a.type==='kit'&&a.drawPath.length).forEach(a=>{ctx.save();ctx.strokeStyle=a.cargo?'rgba(255,218,100,.8)':'rgba(245,191,47,.5)';ctx.lineWidth=2;ctx.setLineDash([9,7]);ctx.lineDashOffset=-simTime/25;ctx.beginPath();ctx.moveTo(a.drawPath[0].x,a.drawPath[0].y);a.drawPath.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();ctx.restore();});
+      warehouse(kit,'#f5bf2f','Kitting Warehouse','📦');warehouse(fgi,'#59a8ff','FGI Warehouse','🚚');
+      [['SMT ×4',95,'#48d08a'],['Assy ×10 (20 stations / line)',244,'#a5b4c7'],['PKG ×5',620,'#bd8cff']].forEach(v=>{ctx.fillStyle=v[2];ctx.font='bold 11px Segoe UI';ctx.fillText(v[0],28,v[1]);});
+      stations.forEach(s=>station(s));
+      products.forEach(p=>{ctx.fillStyle=cfg[p.type].color;ctx.font='11px sans-serif';ctx.fillText(cfg[p.type].product,p.x,p.y+5);});
+      agvs.forEach(a=>agv(a));
+      ctx.restore();requestAnimationFrame(draw);
+    }
+    function warehouse(q,color,label,icon){ctx.fillStyle=color+'22';ctx.strokeStyle=color;ctx.lineWidth=2;rr(q.x,q.y,q.w,q.h,7);ctx.fill();ctx.stroke();ctx.fillStyle=color;ctx.font='22px sans-serif';ctx.textAlign='center';ctx.fillText(icon,q.x+q.w/2,q.y+30);ctx.font='bold 10px Segoe UI';ctx.fillText(label,q.x+q.w/2,q.y+47);ctx.textAlign='left';}
+    function station(s){const c=s.starving?'#ff5b66':s.low?'#f5bf2f':'#2b405d',fill=s.starving?'rgba(255,91,102,.30)':'#172438';ctx.fillStyle=fill;ctx.strokeStyle=c;ctx.lineWidth=s.starving?2:1;rr(s.x,s.y,s.w,s.h,3);ctx.fill();ctx.stroke();if(s.starving){ctx.strokeStyle='rgba(255,91,102,'+(.45+.45*Math.sin(simTime/180))+')';ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x+s.w/2,s.y+s.h/2,Math.max(12,s.w*.58),0,Math.PI*2);ctx.stroke();}if(s.index===0||s.type!=='assy'){ctx.fillStyle='#dce8f8';ctx.font='8px sans-serif';ctx.textAlign='center';ctx.fillText(s.type==='pkg'?'👤4':'👤'+(s.type==='smt'?3:2),s.x+s.w/2,s.y+10);ctx.textAlign='left';}const p=s.consumes?s.inv/MAX:Math.min(1,s.fg/100);ctx.fillStyle='#101b2c';ctx.fillRect(s.x+2,s.y+s.h-5,s.w-4,3);ctx.fillStyle=s.consumes?(s.starving?'#ff5b66':s.low?'#f5bf2f':'#48d08a'):'#bd8cff';ctx.fillRect(s.x+2,s.y+s.h-5,(s.w-4)*p,3);ctx.fillStyle='#354761';ctx.fillRect(s.x,s.y+s.h+2,s.w,4);}
+    function agv(a){const k=a.type==='kit',col=k?'#f5bf2f':'#59a8ff';if(k&&a.path.length){ctx.shadowColor=col;ctx.shadowBlur=16;}ctx.fillStyle=col;ctx.beginPath();ctx.arc(a.x,a.y,k?10:7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();if(a.cargo){ctx.fillStyle='#ff5b66';ctx.beginPath();ctx.arc(a.x+8,a.y-8,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText(a.cargo,a.x+8,a.y-5);ctx.textAlign='left';}if(k&&a.path.length){ctx.fillStyle='#ffe38a';ctx.font='bold 8px Segoe UI';ctx.textAlign='center';ctx.fillText(a.state==='toStore'?'← Pick up':a.state==='toStation'?'→ Replenish':'↩ Return',a.x,a.y-15);ctx.textAlign='left';}}
+    function loop(t){if(!last)last=t;const dt=Math.min(50,t-last)*speed;last=t;tick(dt);requestAnimationFrame(loop);}
+    el('demand').oninput=e=>demand=+e.target.value;
+    el('fleet').oninput=e=>{fleet=+e.target.value;el('fleetText').textContent=fleet;buildAgvs();};
+    document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('active',x===b));});
+    el('stress').onclick=()=>{demand=95;el('demand').value=95;fleet=6;el('fleet').value=6;el('fleetText').textContent=6;speed=50;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('active',x.dataset.speed==='50'));stations.forEach(s=>{if(s.consumes)s.inv=75;});seedTasks();buildAgvs();};
+    buildFloor();buildAgvs();resize();addEventListener('resize',resize);requestAnimationFrame(draw);requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
